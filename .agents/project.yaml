@@ -262,7 +262,27 @@ git_strategy:
     # finding verbatim (`<branch>.<policy_field>`); verify moves matching findings from DRIFT
     # to ACCEPTED (exit 0) and warns when an entry no longer matches anything (stale entry).
     # `apply` preserves the host's side for accepted fields instead of deriving its own rule.
-    accepted_divergences: []
+    accepted_divergences:
+      - field: main.direct_push_to_protected
+        enforced: 'open (no pull_request rule)'
+        accepted: 2026-12-30
+        reason: 'TEMPORARY bootstrap divergence accepted by the repo owner until the host policy is applied from the first PR; remove once bun run git:policy apply --yes succeeds.'
+      - field: main.merge_mode
+        enforced: 'allow_auto_merge false'
+        accepted: 2026-12-30
+        reason: 'TEMPORARY bootstrap divergence accepted by the repo owner until the host policy is applied from the first PR; remove once bun run git:policy apply --yes succeeds.'
+      - field: main.required_checks
+        enforced: 'no required status checks'
+        accepted: 2026-12-30
+        reason: 'TEMPORARY bootstrap divergence accepted by the repo owner until the host policy is applied from the first PR; remove once bun run git:policy apply --yes succeeds.'
+      - field: repo.allowed_merge_methods
+        enforced: 'allow all three merge methods'
+        accepted: 2026-12-30
+        reason: 'TEMPORARY bootstrap divergence accepted by the repo owner until the host policy is applied from the first PR; remove once bun run git:policy apply --yes succeeds.'
+      - field: repo.pull_request_target
+        enforced: 'no repository Actions policy allows pull_request_target for .github/workflows/evidence.yml'
+        accepted: 2026-12-30
+        reason: 'TEMPORARY bootstrap divergence accepted by the repo owner until the host policy is applied from the first PR; remove once bun run git:policy apply --yes succeeds.'
   # OPTIONAL, absent by default. Absent means every protected branch uses policy: above, the
   # behaviour of a project that never declared these keys. Both are gate keys, and
   # `bun run edd check` refuses a malformed one with the key named. Declared, nothing enforces
@@ -277,7 +297,6 @@ git_strategy:
   # branch_policy: # one entry per protected branch; a branch it does not list takes policy: above
   #   <branch>: # must be in protected (or derived from the strategy)
   #     direct_push_to_protected: null # forbidden | confirm | allowed | evidence; null or absent = policy.direct_push_to_protected
-  #     merge_mode: null # auto | human-approves | manual; null or absent = policy.merge_mode
   #     require_pr_reviews: null # 0 or more; null or absent = policy.require_pr_reviews
   #     feeds: null # the protected branch this one promotes into; the feeds links form one chain, with no cycle, ending at branches.production, which feeds nothing
   #     promote: null # continuous | on-demand | none, only on a branch with feeds; absent = on-demand with feeds, none without
@@ -390,43 +409,136 @@ updater:
 # tester, when the change touches its paths. Mixing the shapes, or core with promote, is a contract
 # error. Keys and extras: .agents/skills/edd/references/contract.md.
 evidence:
+  include: []
   static:
     - { id: format, cmd: bun run format:check, where: [pre-push, ci] }
     - { id: lint, cmd: bun run lint:check, where: [pre-push, ci] }
     - { id: types, cmd: bun run types:check, where: [ci] }
     - { id: unit, cmd: bun test --parallel, where: [ci] }
     - { id: repo-gates, cmd: bun run repo:gates, where: [ci] }
-  tests:
-    - id: app-tests
+  agentic:
+    - id: board-screens
+      kind: screenshots
+      tool: playwright-cli
+      envs: [local]
+      min_depth: light
+      paths: ['cli/sprint-board/app/**']
+    - id: gate-tests
+      kind: test-run
       tool: bun
-      cmd: bun test --reporter=junit --reporter-outfile={out}/junit.xml
+      envs: [local]
+      min_depth: standard
+      cmd: bun test --parallel --pass-with-no-tests ./scripts ./cli --reporter=junit --reporter-outfile={out}/junit.xml
       paths:
-        - '*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}'
-        - '.agents/hooks/**'
-        - '.agents/skills/**'
-        - '.opencode/plugins/**'
-        - 'api/**'
-        - 'app/**'
-        - 'capabilities/**'
-        - 'cli/**'
-        - 'components/**'
-        - 'config/**'
-        - 'docs/**'
-        - 'lib/**'
-        - 'pages/**'
-        - 'scripts/**'
-        - 'server/**'
-        - 'src/**'
-        - 'tests/**'
+        - '.github/workflows/**'
+        - '.husky/**'
+        - 'scripts/edd.ts'
+        - 'scripts/lib/edd/**'
+        - 'scripts/git-policy.ts'
+        - '.agents/edd/**'
+        - 'CODEOWNERS'
+        - '.agents/skills/*/evidence.yaml'
+        - '**/eslint.config*'
+        - 'kata-eslint-plugin.js'
+        - '**/tsconfig*.json'
+        - '**/.prettierrc*'
+        - '**/prettier.config.*'
+        - '**/.prettierignore'
+        - '**/.editorconfig'
+        - '**/bunfig.toml'
+        - '**/.oxlintrc*.json'
+        - '.agents/project.yaml'
+        - '**/package.json'
+        - '**/package.yaml'
     - id: changed-specs
+      kind: test-run
       tool: playwright
-      cmd: 'TEST_ENV={env} PLAYWRIGHT_JUNIT_OUTPUT_NAME={out}/junit.xml bun run test --reporter=junit {changed}'
       envs: [local, staging]
       ci_env: staging
-      paths:
-        - 'tests/**'
-        - 'api/**'
-        - playwright.config.ts
+      min_depth: standard
+      cmd: 'TEST_ENV={env} PLAYWRIGHT_JUNIT_OUTPUT_NAME={out}/junit.xml bun run test --reporter=junit {changed}'
+      paths: ['tests/**', 'api/**', 'playwright.config.ts']
+    - id: contract-selftest
+      kind: test-run
+      tool: bun
+      envs: [local]
+      min_depth: standard
+      cmd: bun test capabilities/_contract --reporter=junit --reporter-outfile={out}/junit.xml
+      paths: ['capabilities/**', 'cli/lib/capability-selection.ts', 'scripts/capability-tools.ts']
+    - id: evidence-page-screens
+      kind: screenshots
+      tool: playwright-cli
+      envs: [local]
+      min_depth: light
+      paths: ['cli/evidence-page/**']
+  depth:
+    default: none
+    rules:
+      - paths:
+          - '.github/workflows/**'
+          - '.husky/**'
+          - 'scripts/edd.ts'
+          - 'scripts/lib/edd/**'
+          - 'scripts/git-policy.ts'
+          - '.agents/edd/**'
+          - 'CODEOWNERS'
+          - '.agents/skills/*/evidence.yaml'
+          - '**/eslint.config*'
+          - 'kata-eslint-plugin.js'
+          - '**/tsconfig*.json'
+          - '**/.prettierrc*'
+          - '**/prettier.config.*'
+          - '**/.prettierignore'
+          - '**/.editorconfig'
+          - '**/bunfig.toml'
+          - '**/.oxlintrc*.json'
+        depth: standard
+      - paths: ['**/*.md', 'docs/**', '.agents/instructions/**']
+        depth: none
+      - paths: ['capabilities/**', 'cli/lib/capability-selection.ts', 'scripts/capability-tools.ts']
+        depth: standard
+      - paths: ['.agents/skills/**']
+        depth: none
+      - paths: ['cli/sprint-board/app/**', 'cli/evidence-page/**']
+        depth: light
+      - paths: ['tests/components/**', 'tests/fixtures/**', 'playwright.config.ts']
+        depth: deep
+      - paths: ['tests/**/e2e/**', 'tests/**/integration/**']
+        depth: standard
+      - paths: ['tests/utils/**/*.test.ts']
+        depth: none
+      - paths: ['tests/**', 'api/**']
+        depth: standard
+  human:
+    paths:
+      - '.github/workflows/**'
+      - '.husky/**'
+      - 'scripts/edd.ts'
+      - 'scripts/lib/edd/**'
+      - 'scripts/git-policy.ts'
+      - '.agents/edd/**'
+      - 'CODEOWNERS'
+      - '.agents/skills/*/evidence.yaml'
+      - '**/eslint.config*'
+      - 'kata-eslint-plugin.js'
+      - '**/tsconfig*.json'
+      - '**/.prettierrc*'
+      - '**/prettier.config.*'
+      - '**/.prettierignore'
+      - '**/.editorconfig'
+      - '**/bunfig.toml'
+      - '**/.oxlintrc*.json'
+    keys:
+      - evidence
+      - git_strategy.strategy
+      - git_strategy.branches
+      - git_strategy.protected
+      - git_strategy.policy
+  review:
+    bot: null
+    max_rounds: 2
+  record:
+    artifact_retention_days: 30
 
 # Notification provider, read by `bun run notify`. `none` sends nothing.
 # Consumers: merged or blocked notices, deferral notices, report upload.
