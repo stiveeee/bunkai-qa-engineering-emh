@@ -265,23 +265,23 @@ git_strategy:
     accepted_divergences:
       - field: main.direct_push_to_protected
         enforced: 'open (no pull_request rule)'
-        accepted: 2026-12-30
+        accepted: 2026-12-31
         reason: 'TEMPORARY bootstrap divergence accepted by the repo owner until the host policy is applied from the first PR; remove once bun run git:policy apply --yes succeeds.'
       - field: main.merge_mode
         enforced: 'allow_auto_merge false'
-        accepted: 2026-12-30
+        accepted: 2026-12-31
         reason: 'TEMPORARY bootstrap divergence accepted by the repo owner until the host policy is applied from the first PR; remove once bun run git:policy apply --yes succeeds.'
       - field: main.required_checks
         enforced: 'no required status checks'
-        accepted: 2026-12-30
+        accepted: 2026-12-31
         reason: 'TEMPORARY bootstrap divergence accepted by the repo owner until the host policy is applied from the first PR; remove once bun run git:policy apply --yes succeeds.'
       - field: repo.allowed_merge_methods
         enforced: 'allow all three merge methods'
-        accepted: 2026-12-30
+        accepted: 2026-12-31
         reason: 'TEMPORARY bootstrap divergence accepted by the repo owner until the host policy is applied from the first PR; remove once bun run git:policy apply --yes succeeds.'
       - field: repo.pull_request_target
         enforced: 'no repository Actions policy allows pull_request_target for .github/workflows/evidence.yml'
-        accepted: 2026-12-30
+        accepted: 2026-12-31
         reason: 'TEMPORARY bootstrap divergence accepted by the repo owner until the host policy is applied from the first PR; remove once bun run git:policy apply --yes succeeds.'
   # OPTIONAL, absent by default. Absent means every protected branch uses policy: above, the
   # behaviour of a project that never declared these keys. Both are gate keys, and
